@@ -1,6 +1,6 @@
 /**
  * Minimal Supabase REST client for the textbook tools.
- * PostgREST (tables + rpc) and Storage (signed URLs, object download) over fetch —
+ * PostgREST (tables + rpc), Storage (signed URLs, object download) and Edge Functions over fetch —
  * no SDK dependency, same shape as CanvasClient: auth, timeouts, useful errors.
  *
  * Uses the service-role key: the tb_* tables and the private "textbooks" bucket
@@ -86,6 +86,16 @@ export class SupabaseClient {
       body: JSON.stringify(args),
     });
     return (await res.json()) as T[];
+  }
+
+  /** POST /functions/v1/<name> — an Edge Function, called with the service-role key (tb-embed requires it). */
+  async invoke<T>(name: string, body: unknown): Promise<T> {
+    const res = await this.request(`/functions/v1/${name}`, {
+      method: "POST",
+      headers: this.headers({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    });
+    return (await res.json()) as T;
   }
 
   /** Time-limited URL to a private object. */
