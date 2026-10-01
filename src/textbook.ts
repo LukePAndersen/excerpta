@@ -136,6 +136,7 @@ const ITEM_KINDS = [
   "example",
   "figure",
   "table",
+  "exhibit",
   "equation",
   "learning_goal",
   "time_out",
@@ -149,9 +150,13 @@ const ITEM_KINDS = [
 
 /** Kinds that can stand in for each other when the asked-for kind has no such ref in the book. */
 const KIND_FALLBACKS: Record<string, string[]> = {
-  exercise: ["exercise", "problem", "question"],
+  exercise: ["exercise", "problem", "question", "exhibit"],
   problem: ["problem", "exercise"],
   question: ["question", "exercise"],
+  // a book that labels everything "Exhibit N.N" has no figures or tables of its own, and the other way round
+  figure: ["figure", "exhibit"],
+  table: ["table", "exhibit"],
+  exhibit: ["exhibit", "figure", "table"],
 };
 
 /** Pages an item occupies (end_page is inclusive; most kinds are one page). */
@@ -231,10 +236,11 @@ export function parseRef(raw: string, kindHint?: string): Parsed {
   const item = (kind: string, ref: string): Parsed => ({ type: "item", kind, ref, explicit: true });
 
   // ranges: "5.23-5.27", "3-1 to 3-5", "problems 3-1 through 3-5"
-  if ((m = lower.match(new RegExp(`^(?:(ex|exercises?|problems?|prob|questions?)\\.?\\s*)?${NUM}\\s*(?:-|–|—|to|through|thru)\\s*${NUM}$`)))) {
-    const kind = !m[1] ? "exercise" : m[1].startsWith("q") ? "question" : m[1].startsWith("p") ? "problem" : "exercise";
+  if ((m = lower.match(new RegExp(`^(?:(exhibits?|exh|ex|exercises?|problems?|prob|questions?)\\.?\\s*)?${NUM}\\s*(?:-|–|—|to|through|thru)\\s*${NUM}$`)))) {
+    const kind = !m[1] ? "exercise" : m[1].startsWith("exh") ? "exhibit" : m[1].startsWith("q") ? "question" : m[1].startsWith("p") ? "problem" : "exercise";
     return { type: "range", kind, from: m[2], to: m[3] };
   }
+  if ((m = lower.match(new RegExp(`^(?:exhibit|exhibits|exh)\\.?\\s*${NUM}\\s*\\(?([a-z])?\\)?$`)))) return item("exhibit", m[1] + (m[2] ?? ""));
   if ((m = lower.match(new RegExp(`^(?:ex|exercise|exercises)\\.?\\s*#?${NUM}$`)))) return item("exercise", m[1]);
   if ((m = lower.match(new RegExp(`^(?:problem|problems|prob)\\.?\\s*#?${NUM}$`)))) return item("problem", m[1]);
   if ((m = lower.match(new RegExp(`^(?:q|question|questions)\\.?\\s*#?${NUM}$`)))) return item("question", m[1]);
@@ -246,8 +252,10 @@ export function parseRef(raw: string, kindHint?: string): Parsed {
   if ((m = lower.match(/^(?:appendix )?(?:table|tbl)\.?\s*([a-z])[-. ]?(\d{1,2})$/))) return item("table", `${m[1].toUpperCase()}-${m[2]}`);
   if ((m = lower.match(new RegExp(`^(?:table|tbl)\\.?\\s*${NUM}([a-z])?$`)))) return item("table", m[1] + (m[2] ?? ""));
   if ((m = lower.match(new RegExp(`^(?:figure|fig)\\.?\\s*${NUM}\\s*\\(?([a-z])?\\)?$`)))) return item("figure", m[1] + (m[2] ?? ""));
+  if ((m = lower.match(/^(?:section|sec|§)\.?\s*(\d{1,2}\.\d{1,2}\.\d{1,2})$/))) return item("section", m[1]);
   if ((m = lower.match(new RegExp(`^(?:section|sec|§)\\.?\\s*${NUM}$`)))) return item("section", m[1]);
   if ((m = lower.match(/^appendix\s*(\d{1,2}[a-z])$/))) return item("appendix", m[1].toUpperCase());
+  if ((m = lower.match(/^appendix\s*(\d{1,2})[.-](\d{1,2})$/))) return item("appendix", `${m[1]}.${m[2]}`);
   if ((m = lower.match(/^(?:chapter|ch|chap)\.?\s*(\d{1,2})$/))) return { type: "chapter", chapter: Number(m[1]) };
   if ((m = lower.match(/^(?:page|pg|p)\.?\s*([0-9]{1,4}|[ivxlc]{1,7})$/))) return { type: "printed", page: m[1] };
   if ((m = lower.match(/^pdf\.?\s*(?:page|p)?\s*(\d{1,4})$/))) return { type: "pdf", page: Number(m[1]) };
@@ -480,6 +488,7 @@ Use it to answer "what's in chapter 5", "which problems are in chapter 3", or to
           examples: by("example").map(brief),
           tables: by("table").map(brief),
           figures: by("figure").map(brief),
+          exhibits: by("exhibit").map(brief),
           equations: by("equation").map((i) => ({ ref: i.ref, text: i.title, printed_page: i.printed_page, pdf_page: i.start_page })),
           time_outs: span(by("time_out")),
           self_tests: by("self_test").map(brief),
@@ -501,6 +510,7 @@ Args:
   - ref (string): what to find. Dots and hyphens are interchangeable ("3.1" = "3-1"). Accepted forms:
       "5.23" / "3-1" (exercise or end-of-chapter problem)  ·  "5.23-5.27" / "problems 3-1 to 3-5" (range)
       "problem 3-1"  ·  "question 3-4"  ·  "self-test 3-1"  ·  "example 6.2"  ·  "table 1.4"  ·  "figure 1.15b"  ·  "table A-1"
+      "exhibit 3.12" / "exhibit 3.22(a)" (books that label tables and charts as exhibits; there a bare "3.12", "figure 3.12" or "table 3.12" means the exhibit)
       "LG 3-1" (learning goal)  ·  "time out 3-2"  ·  "equation 3-5"  ·  "section 5.2"  ·  "chapter 5"  ·  "appendix 12A"
       "page 198" / "page xiv" (printed page)  ·  "pdf 221" (sequential page image number)
       "application 5.3" / "basic 5.3" (an exercise group in a section)  ·  "intermediate problems 3"  ·  "chapter exercises 5"
@@ -514,7 +524,7 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
         book: bookArg,
         ref: z.string().min(1).max(120).describe('Reference, e.g. "5.23", "problem 3-1", "example 6.2", "LG 3-1", "page 198", "application 5.3", "central limit theorem"'),
         kind: z
-          .enum(["any", "exercise", "problem", "question", "self_test", "example", "table", "figure", "section", "equation", "learning_goal", "time_out"])
+          .enum(["any", "exercise", "problem", "question", "self_test", "example", "table", "figure", "exhibit", "section", "equation", "learning_goal", "time_out"])
           .default("any")
           .describe('How to read a bare "N.M" / "N-M"'),
       },
