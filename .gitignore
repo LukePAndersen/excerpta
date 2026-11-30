@@ -10,6 +10,9 @@ dist/
 
 # Ingest output and source material (never commit book content)
 ingest/out/
+books/
+# Capture browser profile: holds your e-textbook sign-in
+.mh-chrome-profile/
 *.pdf
 *.png
 __pycache__/

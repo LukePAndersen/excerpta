@@ -1,0 +1,34 @@
+{
+  "id": "intro-econ-ebook",
+  "course_code": null,
+  "title": "Principles of Economics (Demo eBook)",
+  "authors": ["A. Placeholder", "B. Placeholder"],
+  "edition": "Demo Release",
+  "isbn": "978-0-00-000000-0",
+  "publisher": "Example Publisher",
+  "aliases": ["econ", "intro econ"],
+  "source": {
+    "type": "mh-epub-capture",
+    "note": "McGraw-Hill reflowable eBook reader, captured with ingest/mh_capture.py (sections) and built with ingest/mh_ingest.py. Invented example: copy it, then set every number below from your own capture's sections.json.",
+    "first_section": 1,
+    "first_chapter_section": 14,
+    "last_page_section": 310,
+    "index_section": 310,
+    "figures_jsonl": "intro-econ-ebook_figures.jsonl",
+    "front_matter_last": "xxiv",
+    "last_printed_page": 640
+  },
+  "known_typos": [
+    {"kind": "example", "ref": "3-4", "note": "Example: a value the publisher printed wrong, flagged on the item so answers can warn about it"}
+  ],
+  "retrieval_questions": [
+    {"question": "What is opportunity cost?", "expect": "^Ch 1 "},
+    {"question": "What shifts the demand curve?", "expect": "^Ch 3 "},
+    {"question": "How does a price ceiling cause a shortage?", "expect": "^Ch (3|4) "},
+    {"question": "What is price elasticity of demand?", "expect": "^Ch 5 "},
+    {"question": "What does the book say about marginal cost?", "expect": "^Ch (7|8) "},
+    {"question": "How does a monopoly set its price?", "expect": "^Ch 10 "},
+    {"question": "What is a Nash equilibrium?", "expect": "^Ch 12 "},
+    {"question": "What does the book say about externalities?", "expect": "^Ch 13 "}
+  ]
+}

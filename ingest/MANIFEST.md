@@ -1,11 +1,12 @@
 # Book manifest reference
 
-Every book has one `manifest.json`. Both ingest scripts read it, and the upload stores a copy in `tb_books.manifest`, so **never put secrets or local paths in it**. The PDF normally sits next to the manifest.
+Every book has one `manifest.json`. Every ingest script reads it, and the upload stores a copy in `tb_books.manifest`, so **never put secrets or local paths in it**. The PDF normally sits next to the manifest.
 
 Two worked examples (invented books) are in `manifests/`:
 
 - `example-lookup-book.json` for `lookup_ingest.py` (lookup layer only)
 - `example-content-book.json` for `pdf_ingest.py` (lookup + content layer)
+- `example-mh-ebook.json` for `mh_ingest.py` (a captured McGraw-Hill e-textbook)
 
 Rules that apply to every field below:
 
@@ -17,7 +18,7 @@ Rules that apply to every field below:
 
 The defaults are the values the scripts were first tuned on. They are a starting point, not a promise: both ingesters are heuristic, and a new publisher's layout almost always needs a dry run and some tuning here.
 
-## Common fields (both scripts)
+## Common fields (all scripts)
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -27,7 +28,7 @@ The defaults are the values the scripts were first tuned on. They are a starting
 | `authors` | string or list | null | A list is joined with `, `. |
 | `edition`, `isbn` | string | null | Shown by the Excerpta server. Use a placeholder if you don't want to store the real ISBN. |
 | `aliases` | list of strings | `[]` | Names the Excerpta server accepts for this book (`"stats"`, `"101"`). |
-| `pdf` | string | **required** unless `--pdf` is given | PDF file name, relative to the manifest. |
+| `pdf` | string | **required** unless `--pdf` is given (not used by `mh_ingest.py`) | PDF file name, relative to the manifest. |
 | `notes` | string | none | Book-specific quirks. The Excerpta server's `book_list` returns this as `notes`, so write it for the reader (e.g. "read problems from the page image"). |
 | `known_typos` | list of `{kind, ref, note}` | `[]` | Misprints. The matching item is marked `suspect` with the note. Never fix book data. |
 | `layout.render_dpi` | int | 150 (lookup), 200 (content) | Page image resolution. |
@@ -192,6 +193,26 @@ With `body` or `display` unset the script warns and almost every row is classed 
 | `chunking.own_chunk_min_words` | 80 | A captioned exhibit this long (or an image or sideways one) gets its own passage. |
 | `chunking.carry_max_words` | 60 | A section lead-in this short is carried into its first sub-section. |
 | `retrieval_questions` | `[]` (needed for `retrieval-test`) | List of `{"question": "...", "expect": "<regex on heading_path>"}`. Heading paths look like `Ch 2 <chapter title> > <section> > ...`. Aim for about 8 questions; at least 6 should hit in the top 3. |
+
+## mh_ingest.py (e-textbooks)
+
+The manifest sits in the book folder made by `mh_capture.py`, next to `captures/` and `sections.json`. Section numbers are the reader's own ("12 of 700" means section 12), as listed in `sections.json`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `source.type` | none | `"mh-epub-capture"`, for whoever reads the manifest later. |
+| `source.first_section` | **required** | First section to read, usually 1. |
+| `source.first_chapter_section` | **required** | Sections before this one are front matter (no chapter). Set it to the first chapter opener. |
+| `source.last_page_section` | **required** | Last section that carries printed pages, usually the Index. Later sections (figure Text Alternatives) are not pages. |
+| `source.index_section` | none | The Index section. Its page markers are stacked at the top, so it is cut by height and its page labels are estimates. |
+| `source.figures_jsonl` | **required** | File name (in the book folder) of the figure descriptions. `mh_ingest.py figures` writes it from the Text Alternative sections. |
+| `source.front_matter_last` | **required** | Last roman front-matter page (`"xxiv"`), so the build can list printed pages without a page marker. |
+| `source.last_printed_page` | **required** | Last arabic printed page. |
+| `known_typos`, `retrieval_questions` | `[]` | As for the PDF scripts. `known_typos` entries use `kind` and `ref` as `mh_ingest.py` stores them (`"example"`, `"3-4"`). |
+
+`build` writes two fields back into the manifest: `text_quality` (`"clean"`) and `page_model` (what `pdf_page` means for this book, the printed-to-image map, and the printed pages that are approximate or have no marker). `upload` stores the whole manifest in `tb_books.manifest`, so the Excerpta server can explain the page model.
+
+The chapter, section, box and item rules (Learning Goals, Time Out, Problems and so on) are in the script itself, tuned on one McGraw-Hill title. A title that labels things differently needs a dry run with `build --no-images` and changes in `mh_ingest.py`.
 
 ## Checking a manifest
 

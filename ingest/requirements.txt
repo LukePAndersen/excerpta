@@ -7,3 +7,7 @@ numpy>=1.26
 onnxruntime>=1.17
 tokenizers>=0.15
 huggingface_hub>=0.20
+# Only for e-textbooks: mh_capture.py (drives your own Chrome) and mh_ingest.py
+playwright>=1.45
+img2pdf>=0.5
+beautifulsoup4>=4.12

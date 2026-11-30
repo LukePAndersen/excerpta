@@ -1,10 +1,11 @@
-# Excerpta — a page-accurate book indexer and MCP server
+# Excerpta: Your personal library for AI
 
 *excerpta* (Latin): things picked out.
 
-**Excerpta indexes PDF books you supply (textbooks, manuals, references) into your own Supabase project, and serves them to Claude through a small, self-hosted MCP server.** Ask for "exercise 5.23", "table 1.4" or "page 198" and you get that page exactly as printed. Ask "what does the book say about X" and you get the book's own passages with printed page numbers to cite.
+**Excerpta indexes books you supply, both PDFs and the McGraw-Hill e-textbooks you read in your browser, into your own Supabase project, and serves them to Claude (or any MCP app) through a small, self-hosted MCP server.** Ask for "exercise 5.23", "table 1.4" or "page 198" and you get that page exactly as printed. Ask "what does the book say about X" and you get the book's own passages with printed page numbers to cite.
 
 - **Page-accurate.** Every page is stored as an image, and printed page numbers resolve through the book's own folios, so a citation points at the page in your copy.
+- **E-textbooks, not just PDFs.** `ingest/mh_capture.py` saves a McGraw-Hill e-textbook from the browser reader you already sign in to, and `mh_ingest.py` turns it into page images, numbered items and clean passages. See [E-textbooks](ingest/README.md#add-an-e-textbook-mcgraw-hill-ebook-reader).
 - **Two layers.** A lookup layer (numbered items and page images) for any PDF, and a content layer (passages with keyword + semantic search) for PDFs whose text extracts cleanly.
 - **Yours.** One deployment, one Supabase project, your books. No outside AI account: embeddings come from Supabase's built-in `gte-small` model.
 - **Read-only.** The server never writes; the ingest scripts on your own computer do the writing.
@@ -43,13 +44,14 @@ References accept dots or hyphens (`3.1` = `3-1`), ranges (`5.23-5.27`), kinds (
 ## How it fits together
 
 ```
-your PDF ──> ingest/ (on your computer) ──> your Supabase project ──> Excerpta server ──> Claude
-             lookup_ingest.py / pdf_ingest.py   tb_* tables, private      book_* tools
-                                                bucket, tb-embed function
+your PDF ─────────> ingest/ (on your computer) ──> your Supabase project ──> Excerpta server ──> Claude
+your e-textbook ──>   pdf_ingest.py               tb_* tables, private      book_* tools
+                      lookup_ingest.py            bucket, tb-embed
+                      mh_capture.py + mh_ingest.py
 ```
 
 1. [`supabase/`](supabase/README.md): one migration (`0001_books.sql`) and one Edge Function (`tb-embed`).
-2. [`ingest/`](ingest/README.md): two heuristic ingesters and a manifest format ([`ingest/MANIFEST.md`](ingest/MANIFEST.md)). A new publisher's layout needs a dry run and some manifest tuning.
+2. [`ingest/`](ingest/README.md): two heuristic PDF ingesters, an e-textbook capture and ingester (`mh_capture.py`, `mh_ingest.py`), and a manifest format ([`ingest/MANIFEST.md`](ingest/MANIFEST.md)). A new publisher's layout needs a dry run and some tuning.
 3. `src/`: the MCP server.
 
 The tables keep the names `tb_books`, `tb_pages`, `tb_items`, `tb_chunks` and the default bucket is `textbooks`, for compatibility with existing projects. Nothing about them is specific to textbooks.
@@ -64,7 +66,7 @@ Create your own Supabase project, apply `supabase/migrations/0001_books.sql`, an
 
 ### 2. Index a book
 
-On your own computer, with a PDF you have the right to use:
+On your own computer, with a PDF or an e-textbook you have the right to use:
 
 ```sh
 cd ingest
@@ -126,7 +128,9 @@ claude mcp add --transport http excerpta https://<your-domain>/mcp \
   --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
 ```
 
-**Any MCP client that can set headers:** URL `https://<your-domain>/mcp`, header `Authorization: Bearer <MCP_AUTH_TOKEN>`.
+**Other MCP clients that can set headers** (Cursor, VS Code with GitHub Copilot, Gemini CLI and others): URL `https://<your-domain>/mcp`, header `Authorization: Bearer <MCP_AUTH_TOKEN>`.
+
+**ChatGPT** (Developer Mode; not tested yet). ChatGPT can't send a custom header, so set `AUTH_IN_PATH=true` on the server, create a connector with authentication set to **No auth**, and use `https://<your-domain>/mcp/<MCP_AUTH_TOKEN>` as its URL. The `book` skill is written for Claude, so in ChatGPT you get the tools without it.
 
 **Local only (stdio).** No HTTP server, no `MCP_AUTH_TOKEN`. Build once (`npm ci && npm run build`), then point a desktop client at it:
 
@@ -158,7 +162,7 @@ The MCP endpoint is public, so the token is what keeps it private. There are two
 |---|---|---|
 | URL | `https://<host>/mcp` | `https://<host>/mcp/<MCP_AUTH_TOKEN>` |
 | Sent as | `Authorization: Bearer <MCP_AUTH_TOKEN>` | part of the URL |
-| Works with | Claude Code, most MCP clients | claude.ai connectors that can't set headers |
+| Works with | Claude Code, most MCP clients | claude.ai and ChatGPT connectors that can't set headers |
 | Risk | Header rarely ends up anywhere visible | URLs leak more easily: screenshots, shared settings, browser history, proxy logs |
 
 Both use a constant-time comparison. The server redacts the token from its own log lines. The bearer header keeps working when `AUTH_IN_PATH` is on. With `AUTH_IN_PATH=true` the token must be URL-safe (letters, digits, `.`, `_`, `~`, `-`); `openssl rand -hex 32` output is.
