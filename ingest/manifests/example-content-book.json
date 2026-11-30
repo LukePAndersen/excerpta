@@ -1,0 +1,121 @@
+{
+  "id": "corp-finance-demo",
+  "course_code": null,
+  "title": "Corporate Finance Fundamentals (Demo Edition)",
+  "authors": "C. Placeholder",
+  "edition": "2nd",
+  "isbn": "978-0-00-000000-0",
+  "aliases": ["finance", "corp-finance-demo", "corp fin"],
+  "pdf": "corp-finance-demo.pdf",
+  "notes": "Invented demo book with a clean text layer: both layers. Sections are not numbered in print; section refs are positions in the Contents. Exhibits are the only numbered captions.",
+  "source": {
+    "folio_offset": 3,
+    "front_matter_offset": 1,
+    "first_arabic_pdf_page": 4,
+    "last_printed_pdf_page": 8,
+    "contents_pdf_pages": [2, 2],
+    "index_pdf_pages": [8, 8],
+    "zones": [
+      {"name": "Introduction", "pdf": [3, 3]}
+    ],
+    "parts": {
+      "1": "Part One: Cash Flows",
+      "2": "Part One: Cash Flows"
+    }
+  },
+  "layout": {
+    "render_dpi": 150,
+    "thumb_dpi": 60,
+    "notes": [
+      "Body Times 10 pt; display face Helvetica-Bold for chapter openers, headings and captions; running head and folio Helvetica 9 pt at the top (bottom on chapter openers).",
+      "Chapter opener: 'Chapter N' 18 pt, title 24 pt. H1 12 pt caps, H2 11 pt. Key terms are set in Times-Italic."
+    ],
+    "fonts": {
+      "body": ["Times"],
+      "display": ["Helvetica-Bold"],
+      "running_head": ["Helvetica"],
+      "folio": ["Helvetica"],
+      "footnote": ["Times"],
+      "caption": ["Helvetica-Bold"],
+      "contents_label": ["Helvetica-Bold"],
+      "italic": ["Times-Italic"],
+      "bold_italic": ["Times-BoldItalic"],
+      "bold": ["Bold"],
+      "h3_alt": []
+    },
+    "sizes": {
+      "body": [9.7, 10.3],
+      "footnote_max": 9.3,
+      "caption": [9.5, 10.5],
+      "caption_title": [8.5, 9.3],
+      "title_min": 17,
+      "chapter_opener_min": 17,
+      "chapter_title": [23, 25],
+      "drop_cap_min": 26,
+      "head_max": 11.5,
+      "contents_max": 13,
+      "chapter_appendix_min": 20,
+      "h1": [11.6, 12.4],
+      "h2": [10.6, 11.4],
+      "h3": [9.6, 10.4],
+      "h3_alt": [10, 11]
+    },
+    "geometry": {
+      "head_max_y": 62,
+      "folio_band": 0.10,
+      "footnote_min_y": 150,
+      "left_margin_x": 72,
+      "para_indent": 18,
+      "h1_max_x": 84,
+      "h2_max_x": 80,
+      "h3_max_x": 80,
+      "text_max_x0": 135,
+      "wide_row_x1": 395,
+      "runin_min_x1": 300,
+      "para_gap": 7
+    },
+    "contents": {
+      "chapter_label": "Chapter (\\d{1,2})",
+      "intro_label": "INTRODUCTION",
+      "end_labels": "(Afterword|Bibliography|Index)",
+      "level2_x": 102,
+      "wrap_x": 116
+    },
+    "index": {
+      "column_x": [72, 258],
+      "column_width": 150,
+      "continuation_indent": 16,
+      "sub_indent": 6
+    },
+    "bookmarks": {
+      "skip_prefixes": ["Part "],
+      "skip_titles": ["Contents"],
+      "skip_regex": "^(?:Chapter\\s+)?\\d{1,2}\\b",
+      "title_separator": " • ",
+      "header_min_page": 1
+    }
+  },
+  "patterns": {
+    "caption": "^(EXHIBIT|Exhibit|APPENDIX)\\s+(\\d{1,2})\\.(\\d{1,3})\\s*(?:\\(([a-z])\\))?\\s*(.*)$",
+    "caption_kinds": {"EXHIBIT": "exhibit", "APPENDIX": "appendix"},
+    "mention_labels": ["EXHIBIT"],
+    "chapter_opener": "\\^?Chapter (\\d{1,2})"
+  },
+  "text": {
+    "bullets": ["■", "•", "▪", "□", "●"],
+    "keep_upper": ["I.", "II.", "III.", "IV.", "V.", "NPV", "IRR", "WACC", "DCF", "FCF"]
+  },
+  "chunking": {
+    "target_words": 450,
+    "min_words": 150,
+    "own_chunk_min_words": 80,
+    "carry_max_words": 60
+  },
+  "retrieval_questions": [
+    {"question": "What is free cash flow?", "expect": "^Ch 1 "},
+    {"question": "Why does the timing of a cash flow matter?", "expect": "^Ch 1 .*Timing"},
+    {"question": "How do you discount a future cash flow to today?", "expect": "^Ch 2 "},
+    {"question": "How do I pick a discount rate?", "expect": "^Ch 2 .*Discount Rate"}
+  ],
+  "known_typos": []
+}

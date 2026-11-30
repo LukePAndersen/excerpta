@@ -1,0 +1,9 @@
+# Core: build, debug, upload, verify (both scripts)
+pymupdf>=1.24
+httpx>=0.27
+Pillow>=10.0
+# Only for `pdf_ingest.py embed-local` and `retrieval-test` (local gte-small dry run)
+numpy>=1.26
+onnxruntime>=1.17
+tokenizers>=0.15
+huggingface_hub>=0.20

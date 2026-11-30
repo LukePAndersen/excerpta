@@ -1,0 +1,66 @@
+{
+  "id": "intro-stats",
+  "course_code": "STAT 101",
+  "title": "Introductory Statistics (Demo Edition)",
+  "authors": ["A. Example", "B. Sample"],
+  "edition": "1st",
+  "isbn": "978-0-00-000000-0",
+  "aliases": ["stats", "intro-stats", "101", "statistics"],
+  "pdf": "intro-stats.pdf",
+  "notes": "Invented demo book. Lookup layer only: the text layer garbles math, so read exercises and tables from the page images.",
+  "layout": {
+    "render_dpi": 150,
+    "thumb_dpi": 60,
+    "notes": [
+      "Single column. Folio is a 10 pt bold integer in the footer, running title beside it; chapter openers have no folio.",
+      "Section headings are ALL CAPS 14 pt bold: '1.2 SUMMARY MEASURES'.",
+      "Exercise numbers are 9 pt Times at the left margin (x 50); the exercise text follows on the same line."
+    ],
+    "column_bin_width": 300,
+    "band_break_font_size": 12,
+    "wide_line_fraction": 0.55,
+    "folio_edge_fraction": 0.08,
+    "folio_max_font_size": 11,
+    "contents_scan_pages": 10,
+    "section_heading_min_size": 13,
+    "example_min_size": 11,
+    "exercise_number_style": {
+      "size": 9.0,
+      "font_contains": "Times",
+      "max_x_from_margin": 6,
+      "column_margins_x": [50]
+    }
+  },
+  "patterns": {
+    "exercise_block_start": ["EXERCISES", "Chapter Exercises"],
+    "exercise_block_end": ["KEY WORDS", "DATA FILES", "REFERENCES", "APPENDIX"],
+    "exercise_groups": [
+      {"match": "CHAPTER EXERCISES", "name": "Chapter Exercises"},
+      {"match": "EXERCISES", "name": "Section Exercises"}
+    ],
+    "exercise_group_default": "Section Exercises",
+    "exercise_ref": "^(\\d{1,2})\\.(\\d{1,3})\\b",
+    "example": "^\\W*Example\\s+(\\d{1,2}\\.\\d{1,3})\\s*(.*)$",
+    "example_method": "\\(([^)]+)\\)\\s*$",
+    "table": "^Table\\s+(\\d{1,2}\\.\\d{1,3}[a-z]?)\\s*(.*)$",
+    "figure": "^Figure\\s+(\\d{1,2}\\.\\d{1,3})(?:\\(([a-z])\\))?\\s*(.*)$",
+    "keywords_heading": "KEY WORDS",
+    "datafiles_heading": "DATA FILES",
+    "keyword_line": "^(.+?),\\s*(\\d{1,3})\\s*$",
+    "datafile_line": "^([A-Za-z0-9_&\\-\\.' ]+?),\\s*([\\d,\\s]+)$",
+    "section_heading": "^(\\d{1,2})\\.(\\d{1,2})\\s+([A-Z][A-Z0-9 ,:;'\\-\\u2013()/&]+)$",
+    "toc_chapter": "^(?:Chapter\\s+)?(\\d{1,2})\\b[\\s:.-]*(.*)$",
+    "toc_section": "^(\\d{1,2}\\.\\d{1,2})\\s+(.*)$",
+    "header_chapter": "Chapter\\s+(\\d{1,2})",
+    "bullet": "^[\\u2022\\u25aa\\u25cf\\u00b7\\-*]\\s*"
+  },
+  "back_matter": {
+    "index_printed_page": 9
+  },
+  "ground_truth": {
+    "1": {"exercises": 4, "examples": 1, "tables": 1, "figures": 1, "printed_pages": [1, 4]}
+  },
+  "known_typos": [
+    {"kind": "exercise", "ref": "1.3", "note": "Invented example of a misprint: a value printed with the letter O for zero. Flag, do not fix."}
+  ]
+}
