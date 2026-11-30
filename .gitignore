@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.log
+*.tmp
+
+# Secrets: every .env file except the committed templates
+.env*
+!.env.example
+
+# Ingest output and source material (never commit book content)
+ingest/out/
+*.pdf
+*.png
+__pycache__/
+*.pyc
+.venv/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/

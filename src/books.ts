@@ -1,14 +1,14 @@
 /**
- * Textbook tools.
+ * Book tools.
  *
- * Two layers, both in Supabase (private bucket "textbooks", RLS on with no policies):
+ * Two layers, both in Supabase (private bucket, default "textbooks", RLS on with no policies):
  *
- *   lookup layer   tb_books / tb_pages / tb_items. Every page of an ingested textbook is an
- *                  image; these tools resolve a reference such as "5.23", "problem 3-1",
+ *   lookup layer   tb_books / tb_pages / tb_items. Every page of an ingested book (e.g. a textbook
+ *                  or a manual) is an image; these tools resolve a reference such as "5.23", "problem 3-1",
  *                  "example 6.2", "table 1.4", "LG 3-1", "section 5.2", "page 198" to its pages
  *                  and hand back the page images.
  *   content layer  tb_chunks. Passages of clean text with full-text + gte-small embeddings
- *                  (Edge Function tb-embed). textbook_ask answers "what does the book say about X"
+ *                  (Edge Function tb-embed). book_ask answers "what does the book say about X"
  *                  from them. Only books whose text is clean have chunks.
  *
  * Rules that hold for every book:
@@ -20,15 +20,14 @@
  *   - Suspect items carry a note (publisher misprints). Surface it.
  *   - Image paths come from tb_pages.image_path; nothing is built from a pattern.
  *
- * Book-specific:
- *   - intro-stats: page text is math-mangled and is SEARCH ONLY (never returned). No chunks.
- *   - corp-finance-demo: text is clean; pdf_page is a sequential image number, not a PDF page.
- *
- * None of this touches the Canvas token, so it survives Canvas token expiry.
+ * Book-specific quirks (text that is search-only, page numbering oddities, misprints…) live in
+ * each book's tb_books.manifest, e.g. manifest.notes, which book_list returns as "notes".
+ * Nothing in this file is specific to one book.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SupabaseClient, SupabaseError } from "./supabase.js";
+import { fail, guard, ok } from "./util.js";
 
 const MAX_PAGES_PER_CALL = 3;
 const SIGNED_URL_TTL_SEC = 15 * 60;
@@ -47,6 +46,8 @@ interface Book {
   aliases: string[];
   pdf_pages: number | null;
   ingested_at: string | null;
+  /** manifest.notes: per-book guidance for readers (e.g. "page text is search-only"). */
+  notes?: unknown;
 }
 
 interface Item {
@@ -100,25 +101,6 @@ interface Chunk {
   fts_rank: number;
   similarity: number;
   score: number;
-}
-
-const ok = (payload: unknown) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
-  structuredContent: payload as Record<string, unknown>,
-});
-
-const fail = (message: string) => ({
-  content: [{ type: "text" as const, text: `Error: ${message}` }],
-  isError: true,
-});
-
-async function guard<T>(fn: () => Promise<T>): Promise<T | ReturnType<typeof fail>> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof SupabaseError) return fail(err.message);
-    return fail(err instanceof Error ? err.message : String(err));
-  }
 }
 
 const ITEM_COLS =
@@ -278,7 +260,7 @@ export function parseRef(raw: string, kindHint?: string): Parsed {
 /* lookups                                                                    */
 /* ------------------------------------------------------------------------- */
 
-class TextbookStore {
+class BookStore {
   private books: { value: Book[]; expires: number } | null = null;
   private models = new Map<string, { value: PageModel; expires: number }>();
   constructor(private readonly sb: SupabaseClient) {}
@@ -286,16 +268,16 @@ class TextbookStore {
   async listBooks(): Promise<Book[]> {
     if (this.books && Date.now() < this.books.expires) return this.books.value;
     const rows = await this.sb.select<Book>("tb_books", {
-      select: "id,course_code,title,authors,edition,isbn,aliases,pdf_pages,ingested_at",
+      select: "id,course_code,title,authors,edition,isbn,aliases,pdf_pages,ingested_at,notes:manifest->notes",
     });
     this.books = { value: rows, expires: Date.now() + BOOK_CACHE_TTL_MS };
     return rows;
   }
 
-  /** Resolve "101", "finance", "stats", "finance", "intro-stats" … to a book. Omitted → the only book, if there is one. */
+  /** Resolve "101", "stats", "intro-stats", "finance" … to a book. Omitted → the only book, if there is one. */
   async resolveBook(alias?: string): Promise<Book> {
     const books = await this.listBooks();
-    if (books.length === 0) throw new SupabaseError("No textbooks are ingested yet.");
+    if (books.length === 0) throw new SupabaseError("No books are ingested yet.");
     const norm = (x: string) => x.toLowerCase().replace(/[\s_-]+/g, "");
     const known = () => books.map((b) => `${b.id} (${b.course_code ?? "?"}; aliases: ${b.aliases.join(", ")})`).join(" | ");
     if (!alias || !alias.trim()) {
@@ -309,7 +291,7 @@ class TextbookStore {
       ? exact
       : books.filter((b) => key.length >= 4 && (norm(b.title).includes(key) || b.aliases.some((a) => norm(a).includes(key))));
     if (hits.length === 1) return hits[0];
-    if (hits.length === 0) throw new SupabaseError(`No textbook matches "${alias}". Known: ${known()}`);
+    if (hits.length === 0) throw new SupabaseError(`No book matches "${alias}". Known: ${known()}`);
     throw new SupabaseError(`"${alias}" is ambiguous: ${hits.map((b) => b.id).join(", ")}. Use the id.`);
   }
 
@@ -383,24 +365,24 @@ const APPROX_NOTE =
 /* registration                                                               */
 /* ------------------------------------------------------------------------- */
 
-export function registerTextbookTools(server: McpServer, sb: SupabaseClient): void {
-  const store = new TextbookStore(sb);
+export function registerBookTools(server: McpServer, sb: SupabaseClient): void {
+  const store = new BookStore(sb);
   const bookArg = z
     .string()
     .max(60)
     .optional()
-    .describe('Book alias or id, e.g. "101", "stats", "intro-stats", "201", "finance", "corp-finance-demo". Omit when only one book is ingested.');
+    .describe('Book alias or id, e.g. "stats", "intro-stats", "101", "finance". Omit when only one book is ingested.');
   const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
   server.registerTool(
-    "textbook_list_books",
+    "book_list",
     {
-      title: "List ingested textbooks",
-      description: `List the textbooks available for lookup, with their aliases and what was indexed.
+      title: "List ingested books",
+      description: `List the books available for lookup (textbooks, manuals, references), with their aliases and what was indexed.
 
-Returns: { count, books: [{ id, course_code, title, authors, edition, isbn, aliases[], pdf_pages, ingested_at, items: { exercise, problem, question, example, table, figure, section, keyword, ... }, ask_ready }] }
+Returns: { count, books: [{ id, course_code, title, authors, edition, isbn, aliases[], pdf_pages, ingested_at, notes, items: { exercise, problem, question, example, table, figure, section, keyword, ... }, ask_ready }] }
 
-"ask_ready" is true when the book has text passages indexed for textbook_ask. Use a book's id or any alias as the "book" argument of the other textbook_* tools.`,
+"ask_ready" is true when the book has text passages indexed for book_ask. "notes" is the book's own guidance from its manifest (for example that page text is search-only, or how pages are numbered); follow it and pass it on. Use a book's id or any alias as the "book" argument of the other book_* tools.`,
       inputSchema: {},
       annotations: RO,
     },
@@ -410,16 +392,16 @@ Returns: { count, books: [{ id, course_code, title, authors, edition, isbn, alia
         const out = [];
         for (const b of books) {
           const stats = await sb.rpc<{ kind: string; n: number }>("tb_book_stats", { p_book: b.id });
-          out.push({ ...b, items: Object.fromEntries(stats.map((s) => [s.kind, Number(s.n)])), ask_ready: await store.hasChunks(b.id) });
+          out.push({ ...b, notes: b.notes ?? null, items: Object.fromEntries(stats.map((s) => [s.kind, Number(s.n)])), ask_ready: await store.hasChunks(b.id) });
         }
         return ok({ count: out.length, books: out });
       }),
   );
 
   server.registerTool(
-    "textbook_outline",
+    "book_outline",
     {
-      title: "Textbook outline (chapters, or one chapter in detail)",
+      title: "Book outline (chapters, or one chapter in detail)",
       description: `Chapter map of a book, or the full structure of one chapter.
 
 Args:
@@ -429,7 +411,7 @@ Args:
 Without chapter → { book, chapters: [{ chapter, title, printed_pages, pdf_pages, items: { section, exercise | problem, question, example, table, figure, ... } }] }
 With chapter → { book, chapter, title, sections, learning_goals, exercise_groups: [{ kind, section, group, first, last, count, pdf_pages }], questions, examples, tables, figures, equations, time_outs, self_tests, boxes, keywords, datafiles }
 
-Use it to answer "what's in chapter 5", "which problems are in chapter 3", or to find an example before calling textbook_get_pages.`,
+Use it to answer "what's in chapter 5", "which problems are in chapter 3", or to find an example before calling book_get_pages.`,
       inputSchema: { book: bookArg, chapter: z.number().int().min(1).max(60).optional().describe("Chapter number for the detailed view") },
       annotations: RO,
     },
@@ -500,10 +482,10 @@ Use it to answer "what's in chapter 5", "which problems are in chapter 3", or to
   );
 
   server.registerTool(
-    "textbook_find",
+    "book_find",
     {
       title: "Find an exercise, problem, example, table, figure, section, page or term",
-      description: `Resolve a reference to its location in the book (no images — use textbook_get_pages to see it).
+      description: `Resolve a reference to its location in the book (no images — use book_get_pages to see it).
 
 Args:
   - book (string, optional): alias/id.
@@ -519,7 +501,7 @@ Args:
 
 Returns: { book, query, matches: [{ kind, ref, title, method, group, chapter, section, printed_page, pdf_pages[], page_approx, learning_goals, data_files[], suspect }], note }
 
-A match's pdf_pages are what textbook_get_pages needs. Items that cross a page break list several pages. "page_approx" means the printed page number is an estimate. If "suspect" is set, the book's printed data for that item is known to be wrong — say so when you show it.`,
+A match's pdf_pages are what book_get_pages needs. Items that cross a page break list several pages. "page_approx" means the printed page number is an estimate. If "suspect" is set, the book's printed data for that item is known to be wrong — say so when you show it.`,
       inputSchema: {
         book: bookArg,
         ref: z.string().min(1).max(120).describe('Reference, e.g. "5.23", "problem 3-1", "example 6.2", "LG 3-1", "page 198", "application 5.3", "central limit theorem"'),
@@ -552,7 +534,7 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
             }
             const any = await store.itemsByRef(b.id, ref2);
             if (any.length) return done(any.map(itemOut), `No ${p.kind} ${p.ref}; showing other items with that number.`);
-            return fail(`${p.kind} ${p.ref} is not indexed in ${b.id}. Check the chapter with textbook_outline.`);
+            return fail(`${p.kind} ${p.ref} is not indexed in ${b.id}. Check the chapter with book_outline.`);
           }
           case "range": {
             const [c1, n1] = refNum(p.from);
@@ -583,7 +565,7 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
           }
           case "chapter": {
             const it = await store.findItem(b.id, "chapter", String(p.chapter));
-            return it ? done([itemOut(it)], "Use textbook_outline for the chapter's contents.") : fail(`Chapter ${p.chapter} not found.`);
+            return it ? done([itemOut(it)], "Use book_outline for the chapter's contents.") : fail(`Chapter ${p.chapter} not found.`);
           }
           case "printed": {
             const { rows, approx } = await store.pagesByPrinted(b.id, p.page);
@@ -608,7 +590,7 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
               [itemOut(it), ...tables],
               tables.length
                 ? "The appendix and the tables indexed inside it."
-                : "Appendix tables are not itemized; this is the first appendix page. Page forward with textbook_get_pages pdf_pages.",
+                : "Appendix tables are not itemized; this is the first appendix page. Page forward with book_get_pages pdf_pages.",
             );
           }
           case "text": {
@@ -622,7 +604,7 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
               ...pages.map((pg) => ({ kind: "page", printed_page: pg.printed_page, pdf_pages: [pg.pdf_page], chapter: pg.chapter, section: pg.section, headline: pg.headline.replace(/\s+/g, " ") })),
             ];
             return matches.length
-              ? done(matches, "Text search. Items are key terms / examples / sections matched by name; pages are full-text hits. For a conceptual question, textbook_ask returns the passages themselves.")
+              ? done(matches, "Text search. Items are key terms / examples / sections matched by name; pages are full-text hits. For a conceptual question, book_ask returns the passages themselves.")
               : fail(`Nothing matched "${p.query}" in ${b.id}.`);
           }
         }
@@ -630,14 +612,14 @@ A match's pdf_pages are what textbook_get_pages needs. Items that cross a page b
   );
 
   server.registerTool(
-    "textbook_get_pages",
+    "book_get_pages",
     {
       title: "Get page images for a reference or page numbers",
       description: `Return page images (inline) and/or time-limited links for a reference or explicit pages. THIS is how to read an exercise or problem exactly as printed (numbers, tables, figures).
 
 Args:
   - book (string, optional): alias/id.
-  - ref (string, optional): same forms as textbook_find ("5.23", "problem 3-1", "example 6.2", "page 198", "figure 1.15b"...). Resolves to the pages that item occupies.
+  - ref (string, optional): same forms as book_find ("5.23", "problem 3-1", "example 6.2", "page 198", "figure 1.15b"...). Resolves to the pages that item occupies.
   - pdf_pages (number[], optional): explicit pdf page numbers instead of ref (max ${MAX_PAGES_PER_CALL}).
   - format ("both" | "inline" | "link"): "inline" returns image content blocks; "link" returns ${SIGNED_URL_TTL_SEC / 60}-minute signed URLs only (lighter); "both" (default) returns both.
 
@@ -683,7 +665,7 @@ At most ${MAX_PAGES_PER_CALL} pages per call; for a longer stretch call again wi
             item = itemOut(it);
             wanted = p.type === "appendix" ? itemPages(it) : [it.start_page];
           } else {
-            return fail(`"${ref}" resolves to several items. Call textbook_find first, then pass one ref or pdf_pages.`);
+            return fail(`"${ref}" resolves to several items. Call book_find first, then pass one ref or pdf_pages.`);
           }
         } else {
           return fail("Pass either ref or pdf_pages.");
@@ -725,10 +707,10 @@ At most ${MAX_PAGES_PER_CALL} pages per call; for a longer stretch call again wi
   );
 
   server.registerTool(
-    "textbook_search",
+    "book_search",
     {
-      title: "Search a textbook",
-      description: `Full-text search across a book's pages plus name search over indexed items (key terms, examples, sections, problems, boxes, data files). Returns locations, not the text itself — for "what does the book say about X" use textbook_ask.
+      title: "Search a book",
+      description: `Full-text search across a book's pages plus name search over indexed items (key terms, examples, sections, problems, boxes, data files). Returns locations, not the text itself — for "what does the book say about X" use book_ask.
 
 Args:
   - book (string, optional): alias/id.
@@ -740,7 +722,7 @@ Args:
 
 Returns: { book, query, items: [{ kind, ref, title, method, chapter, section, printed_page, pdf_pages[], score }], pages: [{ pdf_page, printed_page, chapter, section, headline, rank }] }
 
-Use a hit's pdf_pages with textbook_get_pages to read the page. In intro-stats the headlines come from extracted text where math is mangled.`,
+Use a hit's pdf_pages with book_get_pages to read the page. Headlines come from extracted page text, which can be garbled for math-heavy pages; check the book's "notes" in book_list.`,
       inputSchema: {
         book: bookArg,
         query: z.string().min(2).max(200),
@@ -777,12 +759,12 @@ Use a hit's pdf_pages with textbook_get_pages to read the page. In intro-stats t
   );
 
   server.registerTool(
-    "textbook_ask",
+    "book_ask",
     {
-      title: "Ask what the textbook says about a topic",
-      description: `Answer a conceptual question from the textbook's own text. Finds the most relevant passages (hybrid keyword + semantic search) and returns them as TEXT with their printed page numbers.
+      title: "Ask what a book says about a topic",
+      description: `Answer a conceptual question from a book's own text (e.g. a textbook or a manual). Finds the most relevant passages (hybrid keyword + semantic search) and returns them as TEXT with their printed page numbers.
 
-Use this for "what does the book say about X", "how does the textbook explain Y", "why does Z happen according to the book". Answer from the returned passages, cite the printed pages (e.g. "p. 239"), and do not add outside material unless the user asks for it. For a specific numbered problem, example, table or page, use textbook_find / textbook_get_pages instead.
+Use this for "what does the book say about X", "how does the book explain Y", "why does Z happen according to the book". Answer from the returned passages, cite the printed pages (e.g. "p. 239"), and do not add outside material unless the user asks for it. For a specific numbered problem, example, table or page, use book_find / book_get_pages instead.
 
 Args:
   - question (string): the question in plain words.
@@ -792,9 +774,9 @@ Args:
 
 Returns: { question, books: [{ id, title }], low_confidence, passages: [{ book, book_title, heading_path, kind, printed_pages, pdf_pages[], page_approx, text, similarity }], page_link, note }
 
-Passage kinds: prose, example, box (Time Out / Finance at Work / Math Coach …), table, figure, learning_goals, summary, key_terms, question, problem. Tables are markdown; figures are the caption plus the publisher's text description.
+Passage kinds: prose, example, box (sidebars and callouts), table, figure, learning_goals, summary, key_terms, question, problem. Tables are markdown; figures are the caption plus the publisher's text description.
 
-If low_confidence is true the best match was weak: say the book may not cover this rather than stretching the passages. A book with no passages indexed (intro-stats) returns a clear "not indexed for ask" message — use textbook_search there.`,
+If low_confidence is true the best match was weak: say the book may not cover this rather than stretching the passages. A book with no passages indexed (ask_ready false in book_list) returns a clear "not indexed for ask" message — use book_search there.`,
       inputSchema: {
         question: z.string().min(3).max(500).describe('The question, e.g. "How does a rise in interest rates affect bond prices?"'),
         book: bookArg,
@@ -810,12 +792,12 @@ If low_confidence is true the best match was weak: say the book may not cover th
         if (book && book.trim()) {
           const b = await store.resolveBook(book);
           if (!(await store.hasChunks(b.id)))
-            return fail(`${b.id} (${b.title}) is not indexed for textbook_ask yet: it has no text passages. Use textbook_search to find pages, then textbook_get_pages to read them.`);
+            return fail(`${b.id} (${b.title}) is not indexed for book_ask yet: it has no text passages. Use book_search to find pages, then book_get_pages to read them.`);
           books = [b];
         } else {
           books = [];
           for (const b of all) if (await store.hasChunks(b.id)) books.push(b);
-          if (!books.length) return fail("No book is indexed for textbook_ask yet. Use textbook_search.");
+          if (!books.length) return fail("No book is indexed for book_ask yet. Use book_search.");
         }
 
         const embedded = await sb.invoke<{ embeddings?: number[][] }>(EMBED_FUNCTION, { texts: [question] });

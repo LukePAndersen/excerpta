@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+ingest/out
+ingest/.env
+node_modules
+dist
+.git
+*.pdf
+__pycache__
