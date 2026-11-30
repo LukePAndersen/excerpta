@@ -1,0 +1,16 @@
+{
+  "name": "excerpta",
+  "description": "Skills for the self-hosted Excerpta book server.",
+  "owner": {
+    "name": "Andersen Labs LLC",
+    "url": "https://github.com/LukePAndersen"
+  },
+  "plugins": [
+    {
+      "name": "excerpta",
+      "source": "./",
+      "description": "Page-accurate lookup, citation and worked answers from PDF books you indexed with Excerpta.",
+      "category": "education"
+    }
+  ]
+}
