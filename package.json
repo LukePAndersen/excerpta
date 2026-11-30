@@ -1,13 +1,16 @@
 {
   "name": "excerpta",
-  "version": "1.0.0",
-  "description": "Page-accurate book indexer and self-hosted MCP server: look up exercises, examples, tables, figures and pages in PDF books you index yourself (textbooks, manuals, references), and ask what a book says with printed-page citations. Streamable HTTP (bearer auth) or stdio, backed by your own Supabase project.",
+  "version": "1.1.0",
+  "description": "Page-accurate book indexer and self-hosted MCP server: look up exercises, examples, tables, figures and pages in books you index yourself (PDF textbooks, manuals and references, and McGraw-Hill e-textbooks), and ask what a book says with printed-page citations. Streamable HTTP (bearer auth) or stdio, backed by your own Supabase project.",
   "license": "MIT",
   "author": "Andersen Labs LLC",
   "homepage": "https://github.com/LukePAndersen/excerpta",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LukePAndersen/excerpta.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LukePAndersen/excerpta/issues"
   },
   "keywords": [
     "mcp",

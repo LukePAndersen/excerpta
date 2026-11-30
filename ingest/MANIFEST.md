@@ -2,7 +2,7 @@
 
 Every book has one `manifest.json`. Every ingest script reads it, and the upload stores a copy in `tb_books.manifest`, so **never put secrets or local paths in it**. The PDF normally sits next to the manifest.
 
-Two worked examples (invented books) are in `manifests/`:
+Three worked examples (invented books) are in `manifests/`:
 
 - `example-lookup-book.json` for `lookup_ingest.py` (lookup layer only)
 - `example-content-book.json` for `pdf_ingest.py` (lookup + content layer)
@@ -26,13 +26,14 @@ The defaults are the values the scripts were first tuned on. They are a starting
 | `title` | string | **required** | Full title. Also prefixed to every passage before embedding. |
 | `course_code` | string or null | null | Optional course the book belongs to. |
 | `authors` | string or list | null | A list is joined with `, `. |
+| `publisher` | string | null | Kept in the stored manifest only. |
 | `edition`, `isbn` | string | null | Shown by the Excerpta server. Use a placeholder if you don't want to store the real ISBN. |
 | `aliases` | list of strings | `[]` | Names the Excerpta server accepts for this book (`"stats"`, `"101"`). |
 | `pdf` | string | **required** unless `--pdf` is given (not used by `mh_ingest.py`) | PDF file name, relative to the manifest. |
 | `notes` | string | none | Book-specific quirks. The Excerpta server's `book_list` returns this as `notes`, so write it for the reader (e.g. "read problems from the page image"). |
 | `known_typos` | list of `{kind, ref, note}` | `[]` | Misprints. The matching item is marked `suspect` with the note. Never fix book data. |
-| `layout.render_dpi` | int | 150 (lookup), 200 (content) | Page image resolution. |
-| `layout.thumb_dpi` | int | 60 | Thumbnail resolution. |
+| `layout.render_dpi` | int | 150 (lookup), 200 (content) | PDF scripts only. Page image resolution. |
+| `layout.thumb_dpi` | int | 60 | PDF scripts only. Thumbnail resolution. |
 | `layout.notes` | list of strings | none | Free-form notes for whoever maintains the manifest. Not used by the scripts. |
 
 Allowed item kinds (database CHECK constraint): `chapter, section, exercise, example, figure, table, exhibit, equation, definition, keyword, datafile, appendix, index, learning_goal, question, problem, self_test, time_out, box`. A new kind needs a migration and a matching change in the Excerpta server (`src/books.ts`).

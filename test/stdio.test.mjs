@@ -25,7 +25,7 @@ test("stdio: node dist/index.js starts with dummy env and lists exactly the 6 bo
     for (const t of tools) assert.equal(t.annotations?.readOnlyHint, true, t.name);
     const info = client.getServerVersion();
     assert.equal(info.name, "excerpta");
-    assert.equal(info.version, "1.0.0");
+    assert.equal(info.version, "1.1.0");
   } finally {
     await client.close();
   }

@@ -3,7 +3,7 @@
 !.env.example
 ingest/out
 ingest/books
-.mh-chrome-profile
+**/.mh-chrome-profile
 ingest/.env
 node_modules
 dist

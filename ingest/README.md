@@ -20,7 +20,7 @@ The content layer needs a clean text layer. Many math-heavy PDFs extract symbols
 | `mh_ingest.py` | lookup + content layer | a capture made by `mh_capture.py` |
 | `common.py` | (shared) | config, Supabase client, local embedder, retrieval test, upload, verify |
 
-**Both ingesters are heuristic.** They were tuned on particular layouts. Every font name, size, position and pattern they depend on lives in the book's manifest (`MANIFEST.md`), and a new publisher's layout will need a dry run (`--no-upload` or `debug`) and some manifest tuning before the output is clean. Expect to iterate.
+**All the ingesters are heuristic.** They were tuned on particular layouts. For the two PDF scripts, every font name, size, position and pattern they depend on lives in the book's manifest (`MANIFEST.md`), and a new publisher's layout will need a dry run (`--no-upload` or `debug`) and some manifest tuning before the output is clean. `mh_ingest.py` keeps its rules in the script (see its section below). Expect to iterate.
 
 ## Setup
 
@@ -90,7 +90,7 @@ Things that commonly need attention on a new layout:
 
 E-textbooks have no PDF. `mh_capture.py` saves the book from the browser reader you already use (text, HTML and a full-height screenshot of each reader section, plus the printed-page markers), and `mh_ingest.py` builds both layers from that capture. The result is the same as a PDF book: page images with printed page numbers, numbered items, and passages for `book_ask`, which come out especially clean because the reader's text is the publisher's own.
 
-Use it only on e-textbooks you have paid access to, for your own study. The capture runs in your own browser with your own sign-in, at a deliberately human pace, and everything it saves stays on your computer until you upload it to your own Supabase project.
+Use it only on e-textbooks you have paid access to, for your own study. The capture runs in your own browser with your own sign-in, at a slow, gentle pace that spaces out requests, and everything it saves stays on your computer until you upload it to your own Supabase project.
 
 It was built and tested on one full-length McGraw-Hill textbook. Other McGraw-Hill titles use the same reader, so expect it to work with a dry run and some tuning. Other publishers' readers would need their own capture code.
 

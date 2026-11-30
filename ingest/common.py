@@ -1,5 +1,5 @@
 """
-Shared helpers for the Excerpta book ingest scripts (lookup_ingest.py, pdf_ingest.py).
+Shared helpers for the Excerpta book ingest scripts (lookup_ingest.py, pdf_ingest.py, mh_ingest.py).
 
   * configuration from environment variables or ingest/.env (the file is optional)
   * a small Supabase REST client (PostgREST, Storage, the tb-embed Edge Function)

@@ -63,7 +63,7 @@ DEFAULT_CONFIG = {
     "busy_selector": None,                # spinner/loader to wait out
     "device_scale_factor": 2,             # sharper captures without changing layout; null = leave as-is
     "min_delay_ms": 1200,                 # floor after each page settles
-    "jitter_ms": [300, 1000],             # random extra pause, keeps the pace human-like
+    "jitter_ms": [300, 1000],             # random extra pause, spaces out requests
     "nav_timeout_ms": 15000,              # how long to wait for the page to change after "next"
     "ready_timeout_ms": 10000,            # how long to wait for fonts/images before capturing anyway
     "end_label": None,                    # stop after capturing this label
@@ -304,7 +304,7 @@ def session_lost(page, cfg):
         return False
 
 
-def human_pause(cfg):
+def request_pause(cfg):
     lo, hi = cfg.get("jitter_ms", [0, 0])
     time.sleep((cfg["min_delay_ms"] + random.randint(lo, hi)) / 1000)
 
@@ -405,7 +405,7 @@ def cmd_capture(args):
                         break
                 if not wait_ready(frame, cfg):
                     warnings.append(f"ready timeout at item {idx}")
-                human_pause(cfg)
+                request_pause(cfg)
 
                 label = read_label(frame, cfg)
                 png = shoot(page, frame, cfg, cdp)
@@ -851,7 +851,7 @@ def save_sections_index(book, idx):
 
 
 def open_reader(pw, args, cfg, book):
-    """Returns (context_or_browser, page, headless_flag)."""
+    """Returns (context_or_browser, page)."""
     if args.headless:
         prof = Path(args.profile).resolve()
         vw, vh = cfg["viewport"]
@@ -950,7 +950,7 @@ def cmd_sections(args):
                         skipped += 1
                         status = "exists"
                     else:
-                        human_pause(cfg)
+                        request_pause(cfg)
                         if args.text_only:
                             imgs, w = [], []
                             info = content_frame(page, cfg).evaluate(SECTION_INFO_JS)
@@ -1018,7 +1018,7 @@ def cmd_sections(args):
                     break
                 # next section
                 if n < args.start:
-                    human_pause(cfg)
+                    request_pause(cfg)
                 new_n = None
                 for attempt in range(2):
                     try:
@@ -1128,14 +1128,14 @@ TABLE_EXTENT_JS = r"""
 
 
 def walk_to(page, cfg, target, warnings):
-    """Click Previous/Next at a human pace until the reader shows section `target`."""
+    """Click Previous/Next, with a pause between clicks, until the reader shows section `target`."""
     n, _ = read_indicator(page, cfg)
     while n != target:
         if session_lost(page, cfg):
             raise RuntimeError(f"session lost at section {n} (url {page.url})")
         sel = cfg.get("prev_selector", "#previous-button") if n > target else cfg["next_selector"]
         base = frame_base(content_frame(page, cfg))
-        human_pause(cfg)
+        request_pause(cfg)
         page.locator(sel).first.click(timeout=5000)
         page.mouse.move(random.randint(5, 60), page.viewport_size["height"] - 20 if page.viewport_size else 600)
         deadline = time.time() + cfg["nav_timeout_ms"] / 1000
@@ -1272,7 +1272,7 @@ def cmd_recapture(args):
                 stem = f"s{k:04d}"
                 entry = idx["sections"][str(k)]
                 w_log = []
-                human_pause(cfg)
+                request_pause(cfg)
                 if k in paged:
                     shots, info = shoot_by_pages(page, cdp, cfg, vw, vh, dsf, args.max_chunk_css, w_log)
                     set_metrics(cdp, vw, vh, dsf)

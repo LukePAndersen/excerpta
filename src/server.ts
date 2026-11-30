@@ -4,7 +4,7 @@ import type { Config } from "./config.js";
 import { SupabaseClient } from "./supabase.js";
 
 export const SERVER_NAME = "excerpta";
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.1.0";
 
 /** Long-lived objects shared by every request. */
 export interface Deps {

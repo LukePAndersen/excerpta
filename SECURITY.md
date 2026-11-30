@@ -10,6 +10,7 @@ What that means:
 - **The Supabase service-role key never leaves the server.** It bypasses row level security and can read, change or delete everything in the project. It belongs in the server's environment and your local `ingest/.env` only, never in a client, a browser, a repo or a chat. The `tb_*` tables have RLS on with no policies, so the anon key can't read them, and the page-image bucket (default `textbooks`) is private; the server hands out signed URLs that expire after 15 minutes.
 - **`TB_EMBED_SECRET`**, if set, is the only token the `tb-embed` Edge Function accepts. Anyone with it can spend your Edge Function quota. Without it the function accepts only the service-role key.
 - **Book content is yours to protect.** Only index books you have the right to use, and keep the project and bucket private. Never commit PDFs, page images or `ingest/out/` (all git-ignored).
+- **E-textbook capture.** `ingest/.mh-chrome-profile/` holds your sign-in to the reader: never share, copy or commit it. While the capture window is open, Chrome's debugging port (9222) lets any program on your computer control that window, so close it when the capture is done. `ingest/books/` holds the full text and page images of each captured book; treat it like the book itself (all three are git-ignored).
 
 ## Built-in protections
 
@@ -42,4 +43,4 @@ Rotate `MCP_AUTH_TOKEN` routinely if you use `AUTH_IN_PATH=true`.
 
 Please report security issues privately by opening a **private security advisory** on GitHub: the repository's **Security** tab > **Report a vulnerability** (https://github.com/LukePAndersen/excerpta/security/advisories/new). Don't open a public issue for a vulnerability.
 
-Include what you found, how to reproduce it, and the version (`1.0.0` or a commit hash). Never include real tokens, keys or book content in a report.
+Include what you found, how to reproduce it, and the version (`1.1.0` or a commit hash). Never include real tokens, keys or book content in a report.

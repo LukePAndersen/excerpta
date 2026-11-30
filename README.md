@@ -45,8 +45,8 @@ References accept dots or hyphens (`3.1` = `3-1`), ranges (`5.23-5.27`), kinds (
 
 ```
 your PDF ─────────> ingest/ (on your computer) ──> your Supabase project ──> Excerpta server ──> Claude
-your e-textbook ──>   pdf_ingest.py               tb_* tables, private      book_* tools
-                      lookup_ingest.py            bucket, tb-embed
+McGraw-Hill ──────>   pdf_ingest.py               tb_* tables, private      book_* tools
+e-textbook            lookup_ingest.py            bucket, tb-embed
                       mh_capture.py + mh_ingest.py
 ```
 
@@ -66,7 +66,7 @@ Create your own Supabase project, apply `supabase/migrations/0001_books.sql`, an
 
 ### 2. Index a book
 
-On your own computer, with a PDF or an e-textbook you have the right to use:
+On your own computer, with a PDF or a McGraw-Hill e-textbook you have the right to use:
 
 ```sh
 cd ingest
