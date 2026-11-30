@@ -2,7 +2,7 @@
 
 *excerpta* (Latin): things picked out.
 
-**Excerpta indexes books you supply, both PDFs and the McGraw-Hill e-textbooks you read in your browser, into your own Supabase project, and serves them to Claude (or any MCP app) through a small, self-hosted MCP server.** Ask for "exercise 5.23", "table 1.4" or "page 198" and you get that page exactly as printed. Ask "what does the book say about X" and you get the book's own passages with printed page numbers to cite.
+**Excerpta indexes books you supply, both PDFs and the e-textbooks you read in your browser, into your own Supabase project, and serves them to Claude (or any MCP app) through a small, self-hosted MCP server.** Ask for "exercise 5.23", "table 1.4" or "page 198" and you get that page exactly as printed. Ask "what does the book say about X" and you get the book's own passages with printed page numbers to cite.
 
 - **Page-accurate.** Every page is stored as an image, and printed page numbers resolve through the book's own folios, so a citation points at the page in your copy.
 - **E-textbooks, not just PDFs.** `ingest/mh_capture.py` saves a McGraw-Hill e-textbook from the browser reader you already sign in to, and `mh_ingest.py` turns it into page images, numbered items and clean passages. See [E-textbooks](ingest/README.md#add-an-e-textbook-mcgraw-hill-ebook-reader).
@@ -45,8 +45,8 @@ References accept dots or hyphens (`3.1` = `3-1`), ranges (`5.23-5.27`), kinds (
 
 ```
 your PDF ─────────> ingest/ (on your computer) ──> your Supabase project ──> Excerpta server ──> Claude
-McGraw-Hill ──────>   pdf_ingest.py               tb_* tables, private      book_* tools
-e-textbook            lookup_ingest.py            bucket, tb-embed
+your e-textbook ──>   pdf_ingest.py               tb_* tables, private      book_* tools
+                      lookup_ingest.py            bucket, tb-embed
                       mh_capture.py + mh_ingest.py
 ```
 
@@ -66,7 +66,7 @@ Create your own Supabase project, apply `supabase/migrations/0001_books.sql`, an
 
 ### 2. Index a book
 
-On your own computer, with a PDF or a McGraw-Hill e-textbook you have the right to use:
+On your own computer, with a PDF or an e-textbook you have the right to use:
 
 ```sh
 cd ingest
