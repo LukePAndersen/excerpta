@@ -2,7 +2,7 @@
   "name": "excerpta",
   "displayName": "Excerpta",
   "version": "1.1.0",
-  "description": "The book skill for a self-hosted Excerpta connector: pull exercises, examples, tables, figures and pages exactly as printed, ask what a book says with printed-page citations, and walk through or answer problems, from PDF books and e-textbooks you indexed yourself. Requires your own deployed Excerpta server added as a connector.",
+  "description": "The book skill for a self-hosted Excerpta connector: pull exercises, examples, tables, figures and pages exactly as printed, ask what a book says with printed-page citations, and walk through or answer problems, from PDF books and McGraw-Hill e-textbooks you indexed yourself. Requires your own deployed Excerpta server added as a connector.",
   "author": {
     "name": "Andersen Labs LLC"
   },

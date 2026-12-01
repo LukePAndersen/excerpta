@@ -116,4 +116,4 @@ Append `Data file: <name>` when `data_files` is non-empty, ` (page approx.)` whe
 
 ## Adding a book
 
-Books are added with the ingest scripts in the Excerpta repo's `ingest/` folder; its README covers each ingest path (lookup-only page images, PDF books with clean text, and e-textbooks; the last two become `ask_ready`), and its manifest guide says where per-book `notes` go. A newly ingested book shows up in `book_list` within about five minutes (the server caches the book list); no server change is needed.
+Books are added with the ingest scripts in the Excerpta repo's `ingest/` folder; its README covers each ingest path (lookup-only page images, PDF books with clean text, and McGraw-Hill e-textbooks; the last two become `ask_ready`), and its manifest guide says where per-book `notes` go. A newly ingested book shows up in `book_list` within about five minutes (the server caches the book list); no server change is needed.
